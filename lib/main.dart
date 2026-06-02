@@ -12,7 +12,7 @@ class SmartBudgetApp extends StatelessWidget {
     return MaterialApp(
       title: 'SmartBudget',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0D8A8C)), useMaterial3: true),
+      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: kNavy), useMaterial3: true),
       home: const RootPage(),
     );
   }
@@ -71,10 +71,10 @@ class SavingsGoal {
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const kTeal  = Color(0xFF0D8A8C);
-const kGreen = Color(0xFF27AE60);
+const kNavy  = Color(0xFF0D1B4B);
+const kGold  = Color(0xFFCFA72C);
 const kRed   = Color(0xFFE74C3C);
-const kBg    = Color(0xFFF0F4F8);
+const kBg    = Color(0xFFF2F4F9);
 
 const kCategories = [
   {'label': 'Hogar',      'icon': Icons.home_rounded,           'color': Color(0xFF3B82F6)},
@@ -170,7 +170,7 @@ class _RootPageState extends State<RootPage> {
       ]),
       floatingActionButton: _index < 3 ? FloatingActionButton(
         onPressed: () => _index == 2 ? _showGoalForm() : _showTxForm(),
-        backgroundColor: kTeal,
+        backgroundColor: kNavy,
         child: const Icon(Icons.add_rounded, color: Colors.white),
       ) : null,
       bottomNavigationBar: _BottomNav(index: _index, onTap: (i) => setState(() => _index = i)),
@@ -211,11 +211,11 @@ class _BottomNav extends StatelessWidget {
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      decoration: BoxDecoration(color: sel ? kTeal.withValues(alpha: 0.12) : Colors.transparent, borderRadius: BorderRadius.circular(16)),
-                      child: Icon(items[i]['icon'] as IconData, color: sel ? kTeal : Colors.grey, size: 24),
+                      decoration: BoxDecoration(color: sel ? kNavy.withValues(alpha: 0.12) : Colors.transparent, borderRadius: BorderRadius.circular(16)),
+                      child: Icon(items[i]['icon'] as IconData, color: sel ? kNavy : Colors.grey, size: 24),
                     ),
                     const SizedBox(height: 2),
-                    Text(items[i]['label'] as String, style: TextStyle(fontSize: 11, color: sel ? kTeal : Colors.grey, fontWeight: sel ? FontWeight.w600 : FontWeight.normal)),
+                    Text(items[i]['label'] as String, style: TextStyle(fontSize: 11, color: sel ? kNavy : Colors.grey, fontWeight: sel ? FontWeight.w600 : FontWeight.normal)),
                   ]),
                 ),
               );
@@ -237,7 +237,7 @@ class _TealHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: kTeal,
+      color: kNavy,
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -304,7 +304,7 @@ class _HomePage extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Column(children: [
               Row(children: [
-                Expanded(child: _SummaryCard(label: 'Ingresos', amount: income, color: kGreen, icon: Icons.arrow_downward_rounded)),
+                Expanded(child: _SummaryCard(label: 'Ingresos', amount: income, color: kGold, icon: Icons.arrow_downward_rounded)),
                 const SizedBox(width: 12),
                 Expanded(child: _SummaryCard(label: 'Gastos',   amount: expense, color: kRed,   icon: Icons.arrow_upward_rounded)),
               ]),
@@ -373,19 +373,19 @@ class _BalanceCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             '\$${balance.abs().toStringAsFixed(0)}',
-            style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: positive ? const Color(0xFF1E293B) : kRed, letterSpacing: -0.5),
+            style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: positive ? kNavy : kRed, letterSpacing: -0.5),
           ),
         ]),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: positive ? const Color(0xFFDCFCE7) : const Color(0xFFFFEEEE),
+            color: positive ? const Color(0xFFFEF3C7) : const Color(0xFFFFEEEE),
             borderRadius: BorderRadius.circular(20),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(positive ? Icons.check_circle_rounded : Icons.warning_rounded, size: 14, color: positive ? const Color(0xFF16A34A) : kRed),
+            Icon(positive ? Icons.check_circle_rounded : Icons.warning_rounded, size: 14, color: positive ? kGold : kRed),
             const SizedBox(width: 4),
-            Text(positive ? 'En Positivo' : 'En Negativo', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: positive ? const Color(0xFF16A34A) : kRed)),
+            Text(positive ? 'En Positivo' : 'En Negativo', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: positive ? kGold : kRed)),
           ]),
         ),
       ]),
@@ -554,7 +554,7 @@ class _RecentCard extends StatelessWidget {
             ])),
             Text(
               '${t.isIncome ? '+' : '-'}\$${_fmtAmt(t.amount)}',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: t.isIncome ? kGreen : kRed),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: t.isIncome ? kGold : kRed),
             ),
           ]),
         )),
@@ -576,7 +576,7 @@ class _EmptyHome extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 32),
       child: Column(children: [
-        Container(width: 80, height: 80, decoration: BoxDecoration(color: kTeal.withValues(alpha: 0.08), shape: BoxShape.circle), child: const Icon(Icons.account_balance_wallet_rounded, size: 36, color: kTeal)),
+        Container(width: 80, height: 80, decoration: BoxDecoration(color: kNavy.withValues(alpha: 0.08), shape: BoxShape.circle), child: const Icon(Icons.account_balance_wallet_rounded, size: 36, color: kNavy)),
         const SizedBox(height: 16),
         const Text('Comienza a gestionar tu dinero', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
         const SizedBox(height: 8),
@@ -586,7 +586,7 @@ class _EmptyHome extends StatelessWidget {
           onPressed: onAdd,
           icon: const Icon(Icons.add_rounded, size: 18),
           label: const Text('Agregar registro'),
-          style: ElevatedButton.styleFrom(backgroundColor: kTeal, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), elevation: 0),
+          style: ElevatedButton.styleFrom(backgroundColor: kNavy, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), elevation: 0),
         ),
       ]),
     );
@@ -679,7 +679,7 @@ class _GastosPageState extends State<_GastosPage> {
                   duration: const Duration(milliseconds: 180),
                   margin: const EdgeInsets.only(right: 8),
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                  decoration: BoxDecoration(color: sel ? kTeal : Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: sel ? kTeal : const Color(0xFFE2E8F0))),
+                  decoration: BoxDecoration(color: sel ? kNavy : Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: sel ? kNavy : const Color(0xFFE2E8F0))),
                   child: Text(f, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: sel ? Colors.white : const Color(0xFF64748B))),
                 ),
               );
@@ -693,7 +693,7 @@ class _GastosPageState extends State<_GastosPage> {
             const Spacer(),
             Text(
               '${_listTotal >= 0 ? '+' : ''}\$${_listTotal.abs().toStringAsFixed(0)}',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: _listTotal >= 0 ? kGreen : kRed),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: _listTotal >= 0 ? kGold : kRed),
             ),
           ]),
         ),
@@ -815,7 +815,7 @@ class _MasPage extends StatelessWidget {
       backgroundColor: kBg,
       body: SingleChildScrollView(child: Column(children: [
         Container(
-          color: kTeal,
+          color: kNavy,
           child: SafeArea(bottom: false, child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
             child: Column(children: [
@@ -831,7 +831,7 @@ class _MasPage extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Column(children: [
             Row(children: [
-              Expanded(child: _StatTile(label: 'Total ingresos', value: '\$${income.toStringAsFixed(0)}',  icon: Icons.south_rounded, color: kGreen)),
+              Expanded(child: _StatTile(label: 'Total ingresos', value: '\$${income.toStringAsFixed(0)}',  icon: Icons.south_rounded, color: kGold)),
               const SizedBox(width: 12),
               Expanded(child: _StatTile(label: 'Total gastos',   value: '\$${expense.toStringAsFixed(0)}', icon: Icons.north_rounded, color: kRed)),
             ]),
@@ -840,7 +840,7 @@ class _MasPage extends StatelessWidget {
             const SizedBox(height: 10),
             _Opt(icon: Icons.palette_rounded,       label: 'Apariencia',       color: const Color(0xFF8B5CF6)),
             _Opt(icon: Icons.notifications_rounded, label: 'Notificaciones',   color: const Color(0xFFF59E0B)),
-            _Opt(icon: Icons.lock_rounded,          label: 'Privacidad',       color: kGreen),
+            _Opt(icon: Icons.lock_rounded,          label: 'Privacidad',       color: kGold),
             _Opt(icon: Icons.help_rounded,          label: 'Ayuda y soporte',  color: const Color(0xFF3B82F6)),
             const SizedBox(height: 80),
           ]),
@@ -902,7 +902,7 @@ class _TxCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = tx.isIncome ? kGreen : kRed;
+    final c = tx.isIncome ? kGold : kRed;
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -966,7 +966,7 @@ class _TxFormState extends State<_TxForm> {
       firstDate: DateTime(2020),
       lastDate: DateTime.now(),
       builder: (ctx, child) => Theme(
-        data: Theme.of(ctx).copyWith(colorScheme: const ColorScheme.light(primary: kTeal, onPrimary: Colors.white)),
+        data: Theme.of(ctx).copyWith(colorScheme: const ColorScheme.light(primary: kNavy, onPrimary: Colors.white)),
         child: child!,
       ),
     );
@@ -1005,7 +1005,7 @@ class _TxFormState extends State<_TxForm> {
               padding: const EdgeInsets.all(4),
               child: Row(children: [
                 Expanded(child: _Toggle(label: 'Gasto',   active: !_isIncome, color: kRed,   onTap: () => setState(() => _isIncome = false))),
-                Expanded(child: _Toggle(label: 'Ingreso', active:  _isIncome, color: kGreen, onTap: () => setState(() => _isIncome = true))),
+                Expanded(child: _Toggle(label: 'Ingreso', active:  _isIncome, color: kGold, onTap: () => setState(() => _isIncome = true))),
               ]),
             ),
             const SizedBox(height: 16),
@@ -1019,7 +1019,7 @@ class _TxFormState extends State<_TxForm> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                 decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE2E8F0))),
                 child: Row(children: [
-                  const Icon(Icons.calendar_today_rounded, color: kTeal, size: 20),
+                  const Icon(Icons.calendar_today_rounded, color: kNavy, size: 20),
                   const SizedBox(width: 12),
                   Text('${_date.day} ${_kMonths[_date.month - 1]} ${_date.year}', style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B))),
                   const Spacer(),
@@ -1061,7 +1061,7 @@ class _TxFormState extends State<_TxForm> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: _save,
-                style: ElevatedButton.styleFrom(backgroundColor: kTeal, padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), elevation: 0),
+                style: ElevatedButton.styleFrom(backgroundColor: kNavy, padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), elevation: 0),
                 child: Text(widget.existing != null ? 'Guardar cambios' : 'Agregar registro', style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
               ),
             ),
@@ -1140,7 +1140,7 @@ class _GoalFormState extends State<_GoalForm> {
             width: double.infinity,
             child: ElevatedButton(
               onPressed: _save,
-              style: ElevatedButton.styleFrom(backgroundColor: kTeal, padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), elevation: 0),
+              style: ElevatedButton.styleFrom(backgroundColor: kNavy, padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), elevation: 0),
               child: const Text('Guardar meta', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
             ),
           ),
@@ -1204,10 +1204,10 @@ class _F extends StatelessWidget {
       style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
       decoration: InputDecoration(
         hintText: hint, hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
-        prefixIcon: Icon(icon, color: kTeal, size: 20),
+        prefixIcon: Icon(icon, color: kNavy, size: 20),
         filled: true, fillColor: const Color(0xFFF8FAFC), contentPadding: const EdgeInsets.symmetric(vertical: 14),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-        focusedBorder:  OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: kTeal, width: 1.5)),
+        focusedBorder:  OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: kNavy, width: 1.5)),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
