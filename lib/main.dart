@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() => runApp(const SmartBudgetApp());
 
@@ -25,8 +27,26 @@ class Transaction {
   bool isIncome;
   IconData icon;
   Color color;
-  final DateTime date;
+  DateTime date;
+
   Transaction({required this.id, required this.title, required this.amount, required this.isIncome, required this.icon, required this.color, required this.category, required this.date});
+
+  Map<String, dynamic> toJson() => {
+    'id': id, 'title': title, 'amount': amount,
+    'isIncome': isIncome, 'category': category,
+    'date': date.toIso8601String(),
+  };
+
+  static Transaction fromJson(Map<String, dynamic> m) {
+    final idx = kCategories.indexWhere((c) => c['label'] == m['category']);
+    final cat = kCategories[idx >= 0 ? idx : 0];
+    return Transaction(
+      id: m['id'] as String, title: m['title'] as String,
+      amount: (m['amount'] as num).toDouble(), isIncome: m['isIncome'] as bool,
+      icon: cat['icon'] as IconData, color: cat['color'] as Color,
+      category: m['category'] as String, date: DateTime.parse(m['date'] as String),
+    );
+  }
 }
 
 class SavingsGoal {
@@ -34,15 +54,27 @@ class SavingsGoal {
   String title;
   double current, target;
   Color color;
+
   SavingsGoal({required this.id, required this.title, required this.current, required this.target, required this.color});
+
+  Map<String, dynamic> toJson() => {
+    'id': id, 'title': title, 'current': current,
+    'target': target, 'color': color.toARGB32(),
+  };
+
+  static SavingsGoal fromJson(Map<String, dynamic> m) => SavingsGoal(
+    id: m['id'] as String, title: m['title'] as String,
+    current: (m['current'] as num).toDouble(), target: (m['target'] as num).toDouble(),
+    color: Color(m['color'] as int),
+  );
 }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const kTeal = Color(0xFF0D8A8C);
+const kTeal  = Color(0xFF0D8A8C);
 const kGreen = Color(0xFF27AE60);
-const kRed = Color(0xFFE74C3C);
-const kBg = Color(0xFFF0F4F8);
+const kRed   = Color(0xFFE74C3C);
+const kBg    = Color(0xFFF0F4F8);
 
 const kCategories = [
   {'label': 'Hogar',      'icon': Icons.home_rounded,           'color': Color(0xFF3B82F6)},
@@ -60,6 +92,8 @@ const kGoalColors = [
   Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFFF43F5E),
 ];
 
+const _kMonths = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
 // ── Root ──────────────────────────────────────────────────────────────────────
 
 class RootPage extends StatefulWidget {
@@ -70,19 +104,50 @@ class RootPage extends StatefulWidget {
 
 class _RootPageState extends State<RootPage> {
   int _index = 0;
-  final List<Transaction> _txs = [];
+  final List<Transaction> _txs   = [];
   final List<SavingsGoal> _goals = [];
 
-  double get _income => _txs.where((t) => t.isIncome).fold(0, (s, t) => s + t.amount);
+  double get _income  => _txs.where((t) =>  t.isIncome).fold(0, (s, t) => s + t.amount);
   double get _expense => _txs.where((t) => !t.isIncome).fold(0, (s, t) => s + t.amount);
 
-  void _addTx(Transaction t) => setState(() => _txs.insert(0, t));
-  void _editTx(Transaction t) => setState(() { final i = _txs.indexWhere((x) => x.id == t.id); if (i != -1) _txs[i] = t; });
-  void _delTx(String id) => setState(() => _txs.removeWhere((t) => t.id == id));
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
-  void _addGoal(SavingsGoal g) => setState(() => _goals.add(g));
-  void _editGoal(SavingsGoal g) => setState(() { final i = _goals.indexWhere((x) => x.id == g.id); if (i != -1) _goals[i] = g; });
-  void _delGoal(String id) => setState(() => _goals.removeWhere((g) => g.id == id));
+  Future<void> _load() async {
+    final p = await SharedPreferences.getInstance();
+    final txsRaw   = p.getString('txs');
+    final goalsRaw = p.getString('goals');
+    if (!mounted) return;
+    setState(() {
+      if (txsRaw != null) {
+        try {
+          _txs.addAll((jsonDecode(txsRaw) as List).map((e) => Transaction.fromJson(e as Map<String, dynamic>)));
+        } catch (_) {}
+      }
+      if (goalsRaw != null) {
+        try {
+          _goals.addAll((jsonDecode(goalsRaw) as List).map((e) => SavingsGoal.fromJson(e as Map<String, dynamic>)));
+        } catch (_) {}
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('txs',   jsonEncode(_txs.map((t)   => t.toJson()).toList()));
+    await p.setString('goals', jsonEncode(_goals.map((g) => g.toJson()).toList()));
+  }
+
+  void _addTx(Transaction t)  { setState(() => _txs.insert(0, t)); _save(); }
+  void _editTx(Transaction t) { setState(() { final i = _txs.indexWhere((x) => x.id == t.id);   if (i != -1) _txs[i] = t;   }); _save(); }
+  void _delTx(String id)      { setState(() => _txs.removeWhere((t) => t.id == id));              _save(); }
+
+  void _addGoal(SavingsGoal g)  { setState(() => _goals.add(g)); _save(); }
+  void _editGoal(SavingsGoal g) { setState(() { final i = _goals.indexWhere((x) => x.id == g.id); if (i != -1) _goals[i] = g; }); _save(); }
+  void _delGoal(String id)      { setState(() => _goals.removeWhere((g) => g.id == id));            _save(); }
 
   void _showTxForm({Transaction? e}) => showModalBottomSheet(
     context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
@@ -123,10 +188,10 @@ class _BottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const items = [
-      {'icon': Icons.home_rounded, 'label': 'Inicio'},
-      {'icon': Icons.account_balance_wallet_rounded, 'label': 'Gastos'},
-      {'icon': Icons.savings_rounded, 'label': 'Ahorro'},
-      {'icon': Icons.more_horiz_rounded, 'label': 'Más'},
+      {'icon': Icons.home_rounded,                    'label': 'Inicio'},
+      {'icon': Icons.account_balance_wallet_rounded,  'label': 'Gastos'},
+      {'icon': Icons.savings_rounded,                 'label': 'Ahorro'},
+      {'icon': Icons.more_horiz_rounded,              'label': 'Más'},
     ];
     return Container(
       decoration: BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 16, offset: const Offset(0, -2))]),
@@ -179,10 +244,8 @@ class _TealHeader extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const Icon(Icons.menu_rounded, color: Colors.white, size: 26),
-              const SizedBox(width: 12),
               SizedBox(width: 28, height: 28, child: CustomPaint(painter: _MiniPie())),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Text(title, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
               const Spacer(),
               Container(
@@ -204,7 +267,7 @@ class _MiniPie extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final c = Offset(size.width / 2, size.height / 2);
     final r = size.width / 2;
-    final cols = [const Color(0xFF3B82F6), const Color(0xFFF59E0B), const Color(0xFFF43F5E), const Color(0xFF8B5CF6)];
+    final cols   = [const Color(0xFF3B82F6), const Color(0xFFF59E0B), const Color(0xFFF43F5E), const Color(0xFF8B5CF6)];
     final sweeps = [pi * 0.6, pi * 0.5, pi * 0.5, pi * 0.4];
     var start = -pi / 2;
     for (int i = 0; i < cols.length; i++) {
@@ -225,12 +288,13 @@ class _HomePage extends StatelessWidget {
   final VoidCallback onAdd;
   const _HomePage({required this.txs, required this.goals, required this.income, required this.expense, required this.onAdd});
 
-  double get _balance => income - expense;
-  bool get _positive => _balance >= 0;
-  bool get _warn => income > 0 && expense / income > 0.8;
+  double get _balance  => income - expense;
+  bool   get _positive => _balance >= 0;
+  bool   get _warn     => income > 0 && expense / income > 0.8;
 
   @override
   Widget build(BuildContext context) {
+    final recent = txs.take(5).toList();
     return Scaffold(
       backgroundColor: kBg,
       body: Column(children: [
@@ -242,13 +306,14 @@ class _HomePage extends StatelessWidget {
               Row(children: [
                 Expanded(child: _SummaryCard(label: 'Ingresos', amount: income, color: kGreen, icon: Icons.arrow_downward_rounded)),
                 const SizedBox(width: 12),
-                Expanded(child: _SummaryCard(label: 'Gastos', amount: expense, color: kRed, icon: Icons.arrow_upward_rounded)),
+                Expanded(child: _SummaryCard(label: 'Gastos',   amount: expense, color: kRed,   icon: Icons.arrow_upward_rounded)),
               ]),
               const SizedBox(height: 14),
               _BalanceCard(balance: _balance, positive: _positive),
-              if (_warn) ...[const SizedBox(height: 14), _WarningBanner()],
+              if (_warn)               ...[const SizedBox(height: 14), _WarningBanner()],
               if (txs.any((t) => !t.isIncome)) ...[const SizedBox(height: 14), _DonutCard(txs: txs)],
-              if (goals.isNotEmpty) ...[const SizedBox(height: 14), _SavingsCard(goals: goals)],
+              if (goals.isNotEmpty)    ...[const SizedBox(height: 14), _SavingsCard(goals: goals)],
+              if (recent.isNotEmpty)   ...[const SizedBox(height: 14), _RecentCard(txs: recent)],
               if (txs.isEmpty && goals.isEmpty) ...[const SizedBox(height: 14), _EmptyHome(onAdd: onAdd)],
               const SizedBox(height: 80),
             ]),
@@ -304,7 +369,7 @@ class _BalanceCard extends StatelessWidget {
     return _Card(
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Balance Mensual', style: TextStyle(fontSize: 13, color: Color(0xFF64748B), fontWeight: FontWeight.w500)),
+          const Text('Balance total', style: TextStyle(fontSize: 13, color: Color(0xFF64748B), fontWeight: FontWeight.w500)),
           const SizedBox(height: 6),
           Text(
             '\$${balance.abs().toStringAsFixed(0)}',
@@ -365,28 +430,31 @@ class _DonutCard extends StatelessWidget {
     for (final t in txs.where((t) => !t.isIncome)) {
       map[t.category] = _Seg(t.category, (map[t.category]?.amt ?? 0) + t.amount, t.color);
     }
-    final segs = map.values.toList();
+    final segs = map.values.toList()..sort((a, b) => b.amt.compareTo(a.amt));
     if (segs.isEmpty) return const SizedBox.shrink();
 
     return _Card(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Resumen de Gastos', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
+        const Text('Gastos por categoría', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
         const SizedBox(height: 20),
         SizedBox(
           height: 160,
           child: Row(children: [
             Expanded(flex: 3, child: CustomPaint(painter: _DonutPainter(segs), child: const SizedBox.expand())),
             Expanded(
-              flex: 2,
+              flex: 3,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: segs.take(4).map((s) => Padding(
                   padding: const EdgeInsets.symmetric(vertical: 5),
                   child: Row(children: [
-                    Container(width: 11, height: 11, decoration: BoxDecoration(color: s.color, borderRadius: BorderRadius.circular(3))),
+                    Container(width: 10, height: 10, decoration: BoxDecoration(color: s.color, borderRadius: BorderRadius.circular(3))),
                     const SizedBox(width: 6),
-                    Flexible(child: Text(s.label, style: const TextStyle(fontSize: 12, color: Color(0xFF475569)), overflow: TextOverflow.ellipsis)),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(s.label, style: const TextStyle(fontSize: 12, color: Color(0xFF475569)), overflow: TextOverflow.ellipsis),
+                      Text('\$${s.amt.toStringAsFixed(0)}', style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+                    ])),
                   ]),
                 )).toList(),
               ),
@@ -413,8 +481,8 @@ class _DonutPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final total = segs.fold(0.0, (s, d) => s + d.amt);
     if (total == 0) return;
-    final c = Offset(size.width / 2, size.height / 2);
-    final r = min(size.width, size.height) / 2 - 6;
+    final c  = Offset(size.width / 2, size.height / 2);
+    final r  = min(size.width, size.height) / 2 - 6;
     final sw = r * 0.46;
     var start = -pi / 2;
     for (final s in segs) {
@@ -463,6 +531,40 @@ class _SavingsCard extends StatelessWidget {
   }
 }
 
+// ── Recent Transactions Card ──────────────────────────────────────────────────
+
+class _RecentCard extends StatelessWidget {
+  final List<Transaction> txs;
+  const _RecentCard({required this.txs});
+
+  @override
+  Widget build(BuildContext context) {
+    return _Card(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Últimos movimientos', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
+        const SizedBox(height: 12),
+        ...txs.map((t) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(children: [
+            Container(width: 40, height: 40, decoration: BoxDecoration(color: t.color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)), child: Icon(t.icon, color: t.color, size: 20)),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)), overflow: TextOverflow.ellipsis),
+              Text('${t.date.day} ${_kMonths[t.date.month - 1]} · ${t.category}', style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+            ])),
+            Text(
+              '${t.isIncome ? '+' : '-'}\$${_fmtAmt(t.amount)}',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: t.isIncome ? kGreen : kRed),
+            ),
+          ]),
+        )),
+      ]),
+    );
+  }
+
+  String _fmtAmt(double v) => v >= 1000 ? '${(v / 1000).toStringAsFixed(1)}K' : v.toStringAsFixed(0);
+}
+
 // ── Empty Home ────────────────────────────────────────────────────────────────
 
 class _EmptyHome extends StatelessWidget {
@@ -506,14 +608,49 @@ class _GastosPage extends StatefulWidget {
 class _GastosPageState extends State<_GastosPage> {
   String _q = '', _f = 'Todos';
 
-  List<Transaction> get _list => widget.txs.where((t) {
-    final mq = t.title.toLowerCase().contains(_q.toLowerCase());
-    final mf = _f == 'Todos' || (_f == 'Ingresos' && t.isIncome) || (_f == 'Gastos' && !t.isIncome);
-    return mq && mf;
-  }).toList();
+  List<Transaction> get _list {
+    final result = widget.txs.where((t) {
+      final mq = t.title.toLowerCase().contains(_q.toLowerCase()) || t.category.toLowerCase().contains(_q.toLowerCase());
+      final mf = _f == 'Todos' || (_f == 'Ingresos' && t.isIncome) || (_f == 'Gastos' && !t.isIncome);
+      return mq && mf;
+    }).toList();
+    result.sort((a, b) => b.date.compareTo(a.date));
+    return result;
+  }
+
+  double get _listTotal => _list.fold(0.0, (s, t) => s + (t.isIncome ? t.amount : -t.amount));
+
+  String _dateLabel(DateTime d) {
+    final now   = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final txDay = DateTime(d.year, d.month, d.day);
+    final diff  = today.difference(txDay).inDays;
+    if (diff == 0) return 'Hoy';
+    if (diff == 1) return 'Ayer';
+    if (diff < 7)  return 'Esta semana';
+    return '${d.day} ${_kMonths[d.month - 1]} ${d.year}';
+  }
+
+  List<Widget> _buildGrouped(List<Transaction> list) {
+    final widgets  = <Widget>[];
+    String? lastLbl;
+    for (final t in list) {
+      final lbl = _dateLabel(t.date);
+      if (lbl != lastLbl) {
+        lastLbl = lbl;
+        widgets.add(Padding(
+          padding: const EdgeInsets.fromLTRB(0, 12, 0, 6),
+          child: Text(lbl, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF94A3B8), letterSpacing: 0.4)),
+        ));
+      }
+      widgets.add(_TxCard(tx: t, onTap: () => widget.onEdit(t), onDel: () => _confirm(context, t.id)));
+    }
+    return widgets;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final list = _list;
     return Scaffold(
       backgroundColor: kBg,
       body: Column(children: [
@@ -523,7 +660,7 @@ class _GastosPageState extends State<_GastosPage> {
             onChanged: (v) => setState(() => _q = v),
             style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
             decoration: InputDecoration(
-              hintText: 'Buscar...', hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
+              hintText: 'Buscar por nombre o categoría...', hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
               prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF94A3B8)),
               filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(vertical: 12),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
@@ -531,7 +668,7 @@ class _GastosPageState extends State<_GastosPage> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 0, 10),
+          padding: const EdgeInsets.fromLTRB(16, 14, 0, 6),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(children: ['Todos', 'Ingresos', 'Gastos'].map((f) {
@@ -549,17 +686,27 @@ class _GastosPageState extends State<_GastosPage> {
             }).toList()),
           ),
         ),
+        if (list.isNotEmpty) Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+          child: Row(children: [
+            Text('${list.length} registro${list.length > 1 ? 's' : ''}', style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+            const Spacer(),
+            Text(
+              '${_listTotal >= 0 ? '+' : ''}\$${_listTotal.abs().toStringAsFixed(0)}',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: _listTotal >= 0 ? kGreen : kRed),
+            ),
+          ]),
+        ),
         Expanded(
-          child: _list.isEmpty
+          child: list.isEmpty
               ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Icon(widget.txs.isEmpty ? Icons.receipt_long_rounded : Icons.search_off_rounded, size: 52, color: Colors.grey.shade300),
                   const SizedBox(height: 12),
                   Text(widget.txs.isEmpty ? 'Sin registros aún' : 'Sin resultados', style: TextStyle(color: Colors.grey.shade400, fontSize: 15)),
                 ]))
-              : ListView.builder(
+              : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
-                  itemCount: _list.length,
-                  itemBuilder: (_, i) => _TxCard(tx: _list[i], onTap: () => widget.onEdit(_list[i]), onDel: () => _confirm(context, _list[i].id)),
+                  children: _buildGrouped(list),
                 ),
         ),
       ]),
@@ -637,7 +784,7 @@ class _GoalCard extends StatelessWidget {
           ])),
           GestureDetector(onTap: onEdit, child: const Icon(Icons.edit_outlined, size: 20, color: Color(0xFF94A3B8))),
           const SizedBox(width: 10),
-          GestureDetector(onTap: onDel, child: const Icon(Icons.delete_outline_rounded, size: 20, color: Color(0xFF94A3B8))),
+          GestureDetector(onTap: onDel,  child: const Icon(Icons.delete_outline_rounded, size: 20, color: Color(0xFF94A3B8))),
         ]),
         const SizedBox(height: 14),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -662,7 +809,7 @@ class _MasPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final income = txs.where((t) => t.isIncome).fold(0.0, (s, t) => s + t.amount);
+    final income  = txs.where((t) =>  t.isIncome).fold(0.0, (s, t) => s + t.amount);
     final expense = txs.where((t) => !t.isIncome).fold(0.0, (s, t) => s + t.amount);
     return Scaffold(
       backgroundColor: kBg,
@@ -684,17 +831,17 @@ class _MasPage extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Column(children: [
             Row(children: [
-              Expanded(child: _StatTile(label: 'Total ingresos', value: '\$${income.toStringAsFixed(0)}', icon: Icons.south_rounded, color: kGreen)),
+              Expanded(child: _StatTile(label: 'Total ingresos', value: '\$${income.toStringAsFixed(0)}',  icon: Icons.south_rounded, color: kGreen)),
               const SizedBox(width: 12),
-              Expanded(child: _StatTile(label: 'Total gastos', value: '\$${expense.toStringAsFixed(0)}', icon: Icons.north_rounded, color: kRed)),
+              Expanded(child: _StatTile(label: 'Total gastos',   value: '\$${expense.toStringAsFixed(0)}', icon: Icons.north_rounded, color: kRed)),
             ]),
             const SizedBox(height: 24),
             const Align(alignment: Alignment.centerLeft, child: Text('Configuración', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)))),
             const SizedBox(height: 10),
-            _Opt(icon: Icons.palette_rounded, label: 'Apariencia', color: const Color(0xFF8B5CF6)),
-            _Opt(icon: Icons.notifications_rounded, label: 'Notificaciones', color: const Color(0xFFF59E0B)),
-            _Opt(icon: Icons.lock_rounded, label: 'Privacidad', color: kGreen),
-            _Opt(icon: Icons.help_rounded, label: 'Ayuda y soporte', color: const Color(0xFF3B82F6)),
+            _Opt(icon: Icons.palette_rounded,       label: 'Apariencia',       color: const Color(0xFF8B5CF6)),
+            _Opt(icon: Icons.notifications_rounded, label: 'Notificaciones',   color: const Color(0xFFF59E0B)),
+            _Opt(icon: Icons.lock_rounded,          label: 'Privacidad',       color: kGreen),
+            _Opt(icon: Icons.help_rounded,          label: 'Ayuda y soporte',  color: const Color(0xFF3B82F6)),
             const SizedBox(height: 80),
           ]),
         ),
@@ -771,7 +918,7 @@ class _TxCard extends StatelessWidget {
             Row(children: [
               Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), decoration: BoxDecoration(color: tx.color.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(8)), child: Text(tx.category, style: TextStyle(fontSize: 11, color: tx.color, fontWeight: FontWeight.w600))),
               const SizedBox(width: 6),
-              Text('${tx.date.day}/${tx.date.month}', style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+              Text('${tx.date.day} ${_kMonths[tx.date.month - 1]}', style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
             ]),
           ])),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -798,16 +945,32 @@ class _TxForm extends StatefulWidget {
 class _TxFormState extends State<_TxForm> {
   late final TextEditingController _title, _amount;
   late bool _isIncome;
-  late int _cat;
+  late int  _cat;
+  late DateTime _date;
 
   @override
   void initState() {
     super.initState();
-    final e = widget.existing;
-    _title = TextEditingController(text: e?.title ?? '');
-    _amount = TextEditingController(text: e != null ? e.amount.toStringAsFixed(2) : '');
+    final e  = widget.existing;
+    _title   = TextEditingController(text: e?.title ?? '');
+    _amount  = TextEditingController(text: e != null ? e.amount.toStringAsFixed(2) : '');
     _isIncome = e?.isIncome ?? false;
-    _cat = e != null ? kCategories.indexWhere((c) => c['label'] == e.category).clamp(0, 7) : 0;
+    _cat     = e != null ? kCategories.indexWhere((c) => c['label'] == e.category).clamp(0, 7) : 0;
+    _date    = e?.date ?? DateTime.now();
+  }
+
+  Future<void> _pickDate() async {
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(),
+      builder: (ctx, child) => Theme(
+        data: Theme.of(ctx).copyWith(colorScheme: const ColorScheme.light(primary: kTeal, onPrimary: Colors.white)),
+        child: child!,
+      ),
+    );
+    if (d != null && mounted) setState(() => _date = d);
   }
 
   void _save() {
@@ -818,8 +981,8 @@ class _TxFormState extends State<_TxForm> {
     widget.onSave(Transaction(
       id: widget.existing?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
       title: t, amount: a, isIncome: _isIncome,
-      icon: cat['icon'] as IconData, color: cat['color'] as Color, category: cat['label'] as String,
-      date: widget.existing?.date ?? DateTime.now(),
+      icon: cat['icon'] as IconData, color: cat['color'] as Color,
+      category: cat['label'] as String, date: _date,
     ));
     Navigator.pop(context);
   }
@@ -831,62 +994,79 @@ class _TxFormState extends State<_TxForm> {
       child: Container(
         decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
         padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(2)))),
-          const SizedBox(height: 20),
-          Text(widget.existing != null ? 'Editar registro' : 'Nuevo registro', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
-          const SizedBox(height: 20),
-          Container(
-            decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(14)),
-            padding: const EdgeInsets.all(4),
-            child: Row(children: [
-              Expanded(child: _Toggle(label: 'Gasto', active: !_isIncome, color: kRed, onTap: () => setState(() => _isIncome = false))),
-              Expanded(child: _Toggle(label: 'Ingreso', active: _isIncome, color: kGreen, onTap: () => setState(() => _isIncome = true))),
-            ]),
-          ),
-          const SizedBox(height: 16),
-          _F(ctrl: _title, hint: 'Descripción', icon: Icons.notes_rounded),
-          const SizedBox(height: 12),
-          _F(ctrl: _amount, hint: 'Monto (ej: 150.00)', icon: Icons.attach_money_rounded, num: true),
-          const SizedBox(height: 16),
-          const Text('Categoría', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 82,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: kCategories.length,
-              itemBuilder: (_, i) {
-                final cat = kCategories[i];
-                final sel = _cat == i;
-                final color = cat['color'] as Color;
-                return GestureDetector(
-                  onTap: () => setState(() => _cat = i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    margin: const EdgeInsets.only(right: 10),
-                    width: 68,
-                    decoration: BoxDecoration(color: sel ? color.withValues(alpha: 0.12) : const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(14), border: Border.all(color: sel ? color : const Color(0xFFE2E8F0), width: sel ? 2 : 1)),
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Icon(cat['icon'] as IconData, color: color, size: 22),
-                      const SizedBox(height: 4),
-                      Text(cat['label'] as String, style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.w600), textAlign: TextAlign.center),
-                    ]),
-                  ),
-                );
-              },
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(2)))),
+            const SizedBox(height: 20),
+            Text(widget.existing != null ? 'Editar registro' : 'Nuevo registro', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
+            const SizedBox(height: 20),
+            Container(
+              decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(14)),
+              padding: const EdgeInsets.all(4),
+              child: Row(children: [
+                Expanded(child: _Toggle(label: 'Gasto',   active: !_isIncome, color: kRed,   onTap: () => setState(() => _isIncome = false))),
+                Expanded(child: _Toggle(label: 'Ingreso', active:  _isIncome, color: kGreen, onTap: () => setState(() => _isIncome = true))),
+              ]),
             ),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _save,
-              style: ElevatedButton.styleFrom(backgroundColor: kTeal, padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), elevation: 0),
-              child: Text(widget.existing != null ? 'Guardar cambios' : 'Agregar registro', style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+            _F(ctrl: _title,  hint: 'Descripción',           icon: Icons.notes_rounded),
+            const SizedBox(height: 12),
+            _F(ctrl: _amount, hint: 'Monto (ej: 150.00)',    icon: Icons.attach_money_rounded, num: true),
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: _pickDate,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE2E8F0))),
+                child: Row(children: [
+                  const Icon(Icons.calendar_today_rounded, color: kTeal, size: 20),
+                  const SizedBox(width: 12),
+                  Text('${_date.day} ${_kMonths[_date.month - 1]} ${_date.year}', style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B))),
+                  const Spacer(),
+                  const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 18),
+                ]),
+              ),
             ),
-          ),
-        ]),
+            const SizedBox(height: 16),
+            const Text('Categoría', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 82,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: kCategories.length,
+                itemBuilder: (_, i) {
+                  final cat  = kCategories[i];
+                  final sel  = _cat == i;
+                  final color = cat['color'] as Color;
+                  return GestureDetector(
+                    onTap: () => setState(() => _cat = i),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      margin: const EdgeInsets.only(right: 10),
+                      width: 68,
+                      decoration: BoxDecoration(color: sel ? color.withValues(alpha: 0.12) : const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(14), border: Border.all(color: sel ? color : const Color(0xFFE2E8F0), width: sel ? 2 : 1)),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Icon(cat['icon'] as IconData, color: color, size: 22),
+                        const SizedBox(height: 4),
+                        Text(cat['label'] as String, style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.w600), textAlign: TextAlign.center),
+                      ]),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _save,
+                style: ElevatedButton.styleFrom(backgroundColor: kTeal, padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), elevation: 0),
+                child: Text(widget.existing != null ? 'Guardar cambios' : 'Agregar registro', style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ]),
+        ),
       ),
     );
   }
@@ -910,15 +1090,15 @@ class _GoalFormState extends State<_GoalForm> {
   @override
   void initState() {
     super.initState();
-    final e = widget.existing;
-    _title = TextEditingController(text: e?.title ?? '');
+    final e  = widget.existing;
+    _title   = TextEditingController(text: e?.title ?? '');
     _current = TextEditingController(text: e != null ? e.current.toStringAsFixed(0) : '0');
-    _target = TextEditingController(text: e != null ? e.target.toStringAsFixed(0) : '');
+    _target  = TextEditingController(text: e != null ? e.target.toStringAsFixed(0)  : '');
     if (e != null) _ci = kGoalColors.indexWhere((c) => c.toARGB32() == e.color.toARGB32()).clamp(0, kGoalColors.length - 1);
   }
 
   void _save() {
-    final t = _title.text.trim();
+    final t   = _title.text.trim();
     final cur = double.tryParse(_current.text.trim()) ?? 0;
     final tgt = double.tryParse(_target.text.trim());
     if (t.isEmpty || tgt == null || tgt <= 0) return;
@@ -938,11 +1118,11 @@ class _GoalFormState extends State<_GoalForm> {
           const SizedBox(height: 20),
           Text(widget.existing != null ? 'Editar meta' : 'Nueva meta de ahorro', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
           const SizedBox(height: 20),
-          _F(ctrl: _title, hint: 'Nombre de la meta', icon: Icons.flag_rounded),
+          _F(ctrl: _title,   hint: 'Nombre de la meta',       icon: Icons.flag_rounded),
           const SizedBox(height: 12),
-          _F(ctrl: _current, hint: 'Monto actual ahorrado', icon: Icons.account_balance_wallet_rounded, num: true),
+          _F(ctrl: _current, hint: 'Monto actual ahorrado',   icon: Icons.account_balance_wallet_rounded, num: true),
           const SizedBox(height: 12),
-          _F(ctrl: _target, hint: 'Monto objetivo', icon: Icons.track_changes_rounded, num: true),
+          _F(ctrl: _target,  hint: 'Monto objetivo',          icon: Icons.track_changes_rounded, num: true),
           const SizedBox(height: 16),
           const Text('Color', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
           const SizedBox(height: 10),
@@ -1027,7 +1207,7 @@ class _F extends StatelessWidget {
         prefixIcon: Icon(icon, color: kTeal, size: 20),
         filled: true, fillColor: const Color(0xFFF8FAFC), contentPadding: const EdgeInsets.symmetric(vertical: 14),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: kTeal, width: 1.5)),
+        focusedBorder:  OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: kTeal, width: 1.5)),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
